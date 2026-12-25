@@ -2,7 +2,7 @@ import {
   loadState, saveState, resetState, typeLabels, formatMoney, localDateKey,
   getAccountBalance, accountDisplayValue, getAssetSummary, monthTransactions,
   incomeExpenseSummary, uid, cloneCategoriesForLedger, roundMoney
-} from './data.js?v=15';
+} from './data.js?v=16';
 import { buildExcelWorkbook, readExcelWorkbook } from './excel.js?v=17';
 
 const pageEl = document.querySelector('#page');
@@ -337,7 +337,7 @@ function accountCard(account, hidden) {
   const txs = state.transactions.filter(tx => tx.accountId === account.id || tx.toAccountId === account.id);
   const income = txs.filter(tx => tx.type === 'income' || (tx.type === 'transfer' && tx.toAccountId === account.id)).reduce((sum,tx)=>sum+tx.amount,0);
   const expense = txs.filter(tx => tx.type === 'expense' || (tx.type === 'transfer' && tx.accountId === account.id)).reduce((sum,tx)=>sum+tx.amount,0);
-  return `<button class="account-wide ${account.kind==='liability'?'debt':''}" data-account-id="${account.id}"><span class="account-symbol" style="background:${account.color}">${escapeHtml(account.name.slice(0,1))}</span><span class="account-wide-main"><span>${escapeHtml(account.name)}</span><strong>${formatMoney(value, hidden)}</strong></span><span class="account-flow"><small>${account.kind==='liability'?'额度':'流入'} ${account.kind==='liability'?formatMoney(account.limit||0,hidden):formatMoney(income,hidden)}</small><small>${account.kind==='liability'?'可用余额':'流出'} ${account.kind==='liability'?formatMoney(availableCredit,hidden):formatMoney(expense,hidden)}</small></span>${icon('right','chevron')}</button>`;
+  return `<button class="account-wide ${account.kind==='liability'?'debt':''}" data-account-id="${account.id}"><span class="account-symbol" style="background:${account.color}">${escapeHtml(account.name.slice(0,1))}</span><span class="account-wide-main"><span class="account-name-row"><span>${escapeHtml(account.name)}</span><small class="account-tag-pill">${escapeHtml(account.assetTag||assetTagOptions[0])}</small></span><strong>${formatMoney(value, hidden)}</strong></span><span class="account-flow"><small>${account.kind==='liability'?'额度':'流入'} ${account.kind==='liability'?formatMoney(account.limit||0,hidden):formatMoney(income,hidden)}</small><small>${account.kind==='liability'?'可用余额':'流出'} ${account.kind==='liability'?formatMoney(availableCredit,hidden):formatMoney(expense,hidden)}</small></span>${icon('right','chevron')}</button>`;
 }
 
 function openAccountTransactions(accountId) {

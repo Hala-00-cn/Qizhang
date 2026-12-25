@@ -1,4 +1,5 @@
 export const STORAGE_KEY = 'qizhang.local.v1';
+const accountTags = new Set(['活钱管理', '保险保障', '长期投资', '稳健理财']);
 
 export const categorySeed = [
   { id: 'food', name: '餐饮', type: 'expense', icon: '餐' },
@@ -99,6 +100,10 @@ export function loadState() {
       const parsed = JSON.parse(stored);
       let migrated = migrateLedgerCategories(parsed);
       if (!Array.isArray(migrated.budgets)) migrated = { ...migrated, budgets: [] };
+      const accounts = (migrated.accounts || []).map(account => accountTags.has(account.assetTag)
+        ? account
+        : { ...account, assetTag: '活钱管理' });
+      if (accounts.some((account, index) => account !== migrated.accounts?.[index])) migrated = { ...migrated, accounts };
       if (migrated !== parsed) saveState(migrated);
       return migrated;
     }

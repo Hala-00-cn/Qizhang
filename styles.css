@@ -312,6 +312,9 @@ body.dark {
 .account-wide.debt { background: linear-gradient(135deg, var(--surface), var(--coral-soft)); border-color: color-mix(in srgb, var(--coral) 20%, var(--line)); }
 .account-wide-main { flex: 1; min-width: 0; }
 .account-wide-main > span { display: block; color: var(--muted); font-size: 11px; }
+.account-wide-main > .account-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.account-name-row > span { color: var(--text); font-size: 13px; }
+.account-name-row .account-tag-pill { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); font-size: 9px; line-height: 1.2; }
 .account-wide-main strong { display: block; margin-top: 5px; font-size: 17px; }
 .account-flow { display: grid; gap: 5px; color: var(--muted); text-align: right; }
 .account-flow small { font-size: 9px; }
