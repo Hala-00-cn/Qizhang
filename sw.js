@@ -1,5 +1,5 @@
-const CACHE = 'qizhang-v18';
-const ASSETS = ['./', './index.html', './styles.css?v=18', './app.js?v=18', './data.js?v=16', './excel.js?v=17', './manifest.webmanifest', './assets/icon.svg'];
+const CACHE = 'qizhang-v19';
+const ASSETS = ['./', './index.html', './styles.css?v=19', './app.js?v=19', './data.js?v=17', './excel.js?v=17', './manifest.webmanifest', './assets/icon.svg'];
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key !== CACHE).map(key => caches.delete(key))))));
 self.addEventListener('fetch', event => {

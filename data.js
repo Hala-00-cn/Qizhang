@@ -1,5 +1,6 @@
 export const STORAGE_KEY = 'qizhang.local.v1';
 const accountTags = new Set(['活钱管理', '保险保障', '长期投资', '稳健理财']);
+export const accountTagNames = ['活钱管理', '保险保障', '长期投资', '稳健理财'];
 
 export const categorySeed = [
   { id: 'food', name: '餐饮', type: 'expense', icon: '餐' },
@@ -180,6 +181,17 @@ export function getAssetSummary(state) {
   const receivable = state.loans.filter(l => l.type === 'lend' && l.includeInAssets && l.status !== 'closed').reduce((sum, l) => sum + Math.max(0, l.principal - l.settled), 0);
   const payable = state.loans.filter(l => l.type === 'borrow' && l.includeInAssets && l.status !== 'closed').reduce((sum, l) => sum + Math.max(0, l.principal - l.settled), 0);
   return { assets: assets + receivable, debts: debts + payable, net: assets + receivable - debts - payable };
+}
+
+export function getAccountTagSummary(state) {
+  const accounts = state.accounts.filter(account => account.includeInAssets !== false);
+  const total = accounts.reduce((sum, account) => sum + accountDisplayValue(state, account), 0);
+  return accountTagNames.map(name => {
+    const amount = accounts
+      .filter(account => (account.assetTag || accountTagNames[0]) === name)
+      .reduce((sum, account) => sum + accountDisplayValue(state, account), 0);
+    return { name, amount: roundMoney(amount), ratio: Math.abs(total) >= 0.01 ? amount / total * 100 : 0 };
+  });
 }
 
 export function monthTransactions(state, ledgerId = state.settings.activeLedgerId, monthDate = new Date()) {

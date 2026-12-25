@@ -1,8 +1,8 @@
 import {
   loadState, saveState, resetState, typeLabels, formatMoney, localDateKey,
-  getAccountBalance, accountDisplayValue, getAssetSummary, monthTransactions,
+  getAccountBalance, accountDisplayValue, getAssetSummary, getAccountTagSummary, monthTransactions,
   incomeExpenseSummary, uid, cloneCategoriesForLedger, roundMoney
-} from './data.js?v=16';
+} from './data.js?v=17';
 import { buildExcelWorkbook, readExcelWorkbook } from './excel.js?v=17';
 
 const pageEl = document.querySelector('#page');
@@ -310,15 +310,8 @@ function renderAssets() {
   const assetAccounts = state.accounts.filter(account => account.kind === 'asset');
   const debtAccounts = state.accounts.filter(account => account.kind === 'liability');
   const assetTotal = Math.max(summary.assets, 1);
-  const taggedAccounts = state.accounts.filter(account=>account.includeInAssets!==false);
-  const taggedAmount = account => account.kind === 'liability'
-    ? getAccountBalance(state, account.id)
-    : Math.max(0, getAccountBalance(state, account.id));
-  const taggedTotal = taggedAccounts.reduce((sum,account)=>sum+taggedAmount(account),0);
-  const tagStats = assetTagOptions.map((name,index)=>{
-    const amount=taggedAccounts.filter(account=>(account.assetTag||assetTagOptions[0])===name).reduce((sum,account)=>sum+taggedAmount(account),0);
-    return {name,amount,ratio:taggedTotal>0?Math.max(0,amount)/taggedTotal*100:0,color:assetTagColors[index]};
-  });
+  const tagStats = getAccountTagSummary(state).map((item,index)=>({...item,color:assetTagColors[index]}));
+  const maxTagRatio = Math.max(1,...tagStats.map(item=>Math.abs(item.ratio)));
   pageEl.innerHTML = `
     <section class="net-worth-card">
       <button class="privacy-float" data-action="privacy" aria-label="隐藏金额">${icon(state.settings.amountsHidden ? 'eyeOff' : 'eye')}</button>
@@ -326,7 +319,7 @@ function renderAssets() {
       <div class="worth-split"><div><span>总资产</span><b>${formatMoney(summary.assets, hidden)}</b></div><div><span>总负债</span><b>${formatMoney(summary.debts, hidden)}</b></div></div>
       <div class="asset-composition"><div class="asset-ring" style="background:conic-gradient(var(--primary) 0 ${Math.max(8,100-summary.debts/assetTotal*100)}%, var(--coral) 0 100%)"><i><span>资产构成</span><b>${hidden?'••••':Math.round(summary.assets).toLocaleString('zh-CN')}</b></i></div><div class="asset-legend"><span><i style="background:var(--primary)"></i>资产账户</span><span><i style="background:var(--coral)"></i>负债账户</span></div></div>
     </section>
-    <section class="section"><div class="section-head"><div><span class="section-title">账户配置</span><span class="asset-tag-caption">按账户用途分类 · 占纳入统计账户余额（含负债欠款）</span></div></div><div class="asset-tag-grid">${tagStats.map(item=>`<div class="asset-tag-card"><div class="asset-tag-head"><span><i style="background:${item.color}"></i>${item.name}</span><b>${item.ratio.toFixed(1)}%</b></div><strong>${formatMoney(item.amount,hidden)}</strong><div class="asset-tag-track"><i style="width:${Math.min(100,item.ratio)}%;background:${item.color}"></i></div></div>`).join('')}</div></section>
+    <section class="section"><div class="section-head"><div><span class="section-title">账户配置</span><span class="asset-tag-caption">资产为正、负债为负 · 占纳入统计账户净额</span></div></div><div class="asset-tag-grid">${tagStats.map(item=>{const width=Math.abs(item.ratio)/maxTagRatio*50;const left=item.ratio<0?50-width:50;return `<div class="asset-tag-card"><div class="asset-tag-head"><span><i style="background:${item.color}"></i>${item.name}</span><b class="${item.ratio<0?'negative-ratio':''}">${item.ratio.toFixed(1)}%</b></div><strong class="${item.amount<0?'negative-amount':''}">${formatMoney(item.amount,hidden)}</strong><div class="asset-tag-track"><i style="left:${left}%;width:${width}%;background:${item.color}"></i></div></div>`;}).join('')}</div></section>
     <section class="section"><div class="section-head"><span class="section-title">资产账户</span><strong class="asset-total">${formatMoney(summary.assets, hidden)}</strong></div><div class="account-card-list">${assetAccounts.map(account => accountCard(account, hidden)).join('')}</div></section>
     ${debtAccounts.length ? `<section class="section"><div class="section-head"><span class="section-title">负债账户</span><strong class="debt-total">${formatMoney(summary.debts, hidden)}</strong></div><div class="account-card-list debt-list">${debtAccounts.map(account => accountCard(account, hidden)).join('')}</div></section>` : ''}`;
 }
