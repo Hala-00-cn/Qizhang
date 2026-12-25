@@ -20,7 +20,7 @@
 
 当前版本不包含 AI/OCR/语音记账、云同步、自建服务、周期记账和借贷管理。
 
-版本历史及 APK 校验值见 [RELEASES.md](RELEASES.md)。
+从 [GitHub Releases](https://github.com/Hala-00-cn/Qizhang/releases) 下载 APK 和 SHA-256 校验文件，或查看[中文更新记录](RELEASES.md)。同签名新版可直接覆盖安装，请勿先卸载，以免丢失本地账目。
 
 ## 设计参考
 
@@ -36,11 +36,10 @@ node scripts/serve.mjs
 
 ## Android 封装
 
-电脑安装 JDK 17 和 Android Studio/Android SDK 后执行：
+电脑安装 JDK 21 和 Android Studio/Android SDK 后执行：
 
 ```powershell
 npm install
-npm run android:init
 npm run android:sync
 npm run android:open
 ```
@@ -53,7 +52,7 @@ npm run android:open
 
 仓库忽略 `node_modules/`、工具链、生成的 `www/`、Android 构建缓存和本机 SDK 路径。克隆后运行 `npm install`、`npm run android:sync`，再使用 Android Studio 或 Gradle 构建 APK。
 
-已归档的 `dist/Qizhang-v1.0.apk` 至 `dist/Qizhang-v1.9.apk` 和对应 SHA-256 文件保留为版本产物；早期 APK 没有对应源码快照，逐版说明以 [RELEASES.md](RELEASES.md) 标注的可考证信息为准。
+各版本 APK 和对应 SHA-256 文件保留在 `dist/`。早期 APK 没有对应源码快照；v1.10 至 v1.12 的前端源码从对应 APK 的未压缩源码文件还原，逐版说明见 [RELEASES.md](RELEASES.md)。
 
 ## 数据说明
 

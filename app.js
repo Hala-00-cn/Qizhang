@@ -434,6 +434,22 @@ function updateChildCategorySelection() {
   sheetRoot.querySelectorAll('[data-category-id]').forEach(button => button.classList.toggle('active', button.dataset.categoryId === entryDraft.categoryId));
 }
 
+function transferTargetOptions(fromId, selectedId) {
+  const targets = state.accounts.filter(account => account.id !== fromId);
+  const prompt = targets.length ? '请选择账户' : '请先添加其他账户';
+  return `<option value="">${prompt}</option>` + targets.map(account =>
+    `<option value="${escapeHtml(account.id)}" ${account.id === selectedId ? 'selected' : ''}>${escapeHtml(account.name)}</option>`
+  ).join('');
+}
+
+function updateTransferSource(source) {
+  if (entryDraft?.type !== 'transfer' || entryDraft.accountId === source.value) return;
+  const target = sheetRoot.querySelector('#draftToAccount');
+  entryDraft.accountId = source.value;
+  target.innerHTML = transferTargetOptions(source.value, target.value);
+  entryDraft.toAccountId = target.value;
+}
+
 function entryContentHtml() {
   const draft = entryDraft;
   const categoryType = draft.type === 'income' ? 'income' : 'expense';
@@ -445,8 +461,8 @@ function entryContentHtml() {
   const value = evaluateExpression(draft.expression);
   return `${needsCategory ? `<div class="category-panel"><div class="primary-cats">${primary.map(cat=>`<button class="primary-cat ${draft.primaryCategoryId===cat.id?'active':''}" data-primary-cat="${cat.id}">${cat.name}</button>`).join('')}</div><div class="child-cats">${childCategoryButtons(draft.primaryCategoryId, draft.categoryId)}</div></div>` : ''}
     <div class="card form-card">
-      <div class="form-row"><label>账户</label><select id="draftAccount">${state.accounts.filter(a=>draft.type==='expense'||draft.type==='income' ? true : a.kind==='asset').map(a=>`<option value="${a.id}" ${draft.accountId===a.id?'selected':''}>${escapeHtml(a.name)}</option>`).join('')}</select></div>
-      ${needsToAccount ? `<div class="form-row"><label>转入</label><select id="draftToAccount"><option value="">请选择账户</option>${state.accounts.filter(a=>a.id!==draft.accountId).map(a=>`<option value="${a.id}" ${draft.toAccountId===a.id?'selected':''}>${escapeHtml(a.name)}</option>`).join('')}</select></div>`:''}
+      <div class="form-row"><label for="draftAccount">${needsToAccount ? '转出账户' : '账户'}</label><select id="draftAccount">${state.accounts.filter(a=>needsCategory || a.kind==='asset').map(a=>`<option value="${escapeHtml(a.id)}" ${draft.accountId===a.id?'selected':''}>${escapeHtml(a.name)}</option>`).join('')}</select></div>
+      ${needsToAccount ? `<div class="form-row"><label for="draftToAccount">转入账户</label><select id="draftToAccount">${transferTargetOptions(draft.accountId, draft.toAccountId)}</select></div>`:''}
       ${needsCounterparty ? `<div class="form-row"><label>对象</label><input id="draftCounterparty" value="${escapeHtml(draft.counterparty)}" placeholder="可选填写" /></div><div class="form-row"><label>到期日</label><input id="draftDueDate" type="date" value="${draft.dueDate ? localDateKey(draft.dueDate):''}" /></div>`:''}
       <div class="form-row"><label>日期</label><input id="draftDate" type="datetime-local" value="${dateInputValue(draft.date)}" /></div>
       <div class="form-row"><label>备注</label><input id="draftNote" value="${escapeHtml(draft.note)}" placeholder="写点说明（可选）" /></div>
@@ -496,7 +512,11 @@ function saveEntry() {
   const amount = evaluateExpression(entryDraft.expression);
   if (!Number.isFinite(amount) || amount <= 0) return showToast('请输入有效金额');
   if (['expense','income'].includes(entryDraft.type) && !entryDraft.categoryId) return showToast('请选择二级分类');
-  if (entryDraft.type === 'transfer' && !entryDraft.toAccountId) return showToast('请选择转入账户');
+  if (entryDraft.type === 'transfer') {
+    if (accountById(entryDraft.accountId)?.kind !== 'asset') return showToast('请选择转出资产账户');
+    if (!accountById(entryDraft.toAccountId)) return showToast('请选择转入账户');
+    if (entryDraft.accountId === entryDraft.toAccountId) return showToast('转出和转入账户不能相同');
+  }
   const tx = { id: editingTransactionId || uid('tx'), type: entryDraft.type, amount, accountId: entryDraft.accountId, toAccountId: entryDraft.toAccountId || undefined, categoryId: entryDraft.categoryId || undefined, note: entryDraft.note?.trim() || '', counterparty: entryDraft.counterparty?.trim() || '', date: entryDraft.date || new Date().toISOString(), dueDate: entryDraft.dueDate || undefined, ledgerId: entryDraft.ledgerId, includeInAssets: Boolean(entryDraft.includeInAssets) };
   const wasEditing = Boolean(editingTransactionId);
   if (editingTransactionId) {
@@ -974,6 +994,7 @@ function onClick(event) {
 }
 
 function onInput(event) {
+  if (event.target.id === 'draftAccount') return updateTransferSource(event.target);
   if (event.target.id === 'txSearch') { searchTerm = event.target.value; renderTransactions(); const input=pageEl.querySelector('#txSearch'); input?.focus(); input?.setSelectionRange(searchTerm.length,searchTerm.length); }
   if (event.target.id === 'accountKind') {
     const isLiability = event.target.value === 'liability';
@@ -993,6 +1014,7 @@ function onInput(event) {
 document.addEventListener('click', onClick);
 document.addEventListener('input', onInput);
 document.addEventListener('change', event => {
+  if (event.target.id === 'draftAccount') return updateTransferSource(event.target);
   if (event.target.id !== 'excelFileInput') return;
   const file=event.target.files?.[0]; event.target.value='';
   if(file) readExcelFile(file);
