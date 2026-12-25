@@ -310,10 +310,13 @@ function renderAssets() {
   const assetAccounts = state.accounts.filter(account => account.kind === 'asset');
   const debtAccounts = state.accounts.filter(account => account.kind === 'liability');
   const assetTotal = Math.max(summary.assets, 1);
-  const taggedAccounts = assetAccounts.filter(account=>account.includeInAssets!==false);
-  const taggedTotal = taggedAccounts.reduce((sum,account)=>sum+getAccountBalance(state,account.id),0);
+  const taggedAccounts = state.accounts.filter(account=>account.includeInAssets!==false);
+  const taggedAmount = account => account.kind === 'liability'
+    ? getAccountBalance(state, account.id)
+    : Math.max(0, getAccountBalance(state, account.id));
+  const taggedTotal = taggedAccounts.reduce((sum,account)=>sum+taggedAmount(account),0);
   const tagStats = assetTagOptions.map((name,index)=>{
-    const amount=taggedAccounts.filter(account=>(account.assetTag||assetTagOptions[0])===name).reduce((sum,account)=>sum+getAccountBalance(state,account.id),0);
+    const amount=taggedAccounts.filter(account=>(account.assetTag||assetTagOptions[0])===name).reduce((sum,account)=>sum+taggedAmount(account),0);
     return {name,amount,ratio:taggedTotal>0?Math.max(0,amount)/taggedTotal*100:0,color:assetTagColors[index]};
   });
   pageEl.innerHTML = `
@@ -323,7 +326,7 @@ function renderAssets() {
       <div class="worth-split"><div><span>总资产</span><b>${formatMoney(summary.assets, hidden)}</b></div><div><span>总负债</span><b>${formatMoney(summary.debts, hidden)}</b></div></div>
       <div class="asset-composition"><div class="asset-ring" style="background:conic-gradient(var(--primary) 0 ${Math.max(8,100-summary.debts/assetTotal*100)}%, var(--coral) 0 100%)"><i><span>资产构成</span><b>${hidden?'••••':Math.round(summary.assets).toLocaleString('zh-CN')}</b></i></div><div class="asset-legend"><span><i style="background:var(--primary)"></i>资产账户</span><span><i style="background:var(--coral)"></i>负债账户</span></div></div>
     </section>
-    <section class="section"><div class="section-head"><div><span class="section-title">资产配置</span><span class="asset-tag-caption">按账户用途分类 · 占可统计账户资产</span></div></div><div class="asset-tag-grid">${tagStats.map(item=>`<div class="asset-tag-card"><div class="asset-tag-head"><span><i style="background:${item.color}"></i>${item.name}</span><b>${item.ratio.toFixed(1)}%</b></div><strong>${formatMoney(item.amount,hidden)}</strong><div class="asset-tag-track"><i style="width:${Math.min(100,item.ratio)}%;background:${item.color}"></i></div></div>`).join('')}</div></section>
+    <section class="section"><div class="section-head"><div><span class="section-title">账户配置</span><span class="asset-tag-caption">按账户用途分类 · 占纳入统计账户余额（含负债欠款）</span></div></div><div class="asset-tag-grid">${tagStats.map(item=>`<div class="asset-tag-card"><div class="asset-tag-head"><span><i style="background:${item.color}"></i>${item.name}</span><b>${item.ratio.toFixed(1)}%</b></div><strong>${formatMoney(item.amount,hidden)}</strong><div class="asset-tag-track"><i style="width:${Math.min(100,item.ratio)}%;background:${item.color}"></i></div></div>`).join('')}</div></section>
     <section class="section"><div class="section-head"><span class="section-title">资产账户</span><strong class="asset-total">${formatMoney(summary.assets, hidden)}</strong></div><div class="account-card-list">${assetAccounts.map(account => accountCard(account, hidden)).join('')}</div></section>
     ${debtAccounts.length ? `<section class="section"><div class="section-head"><span class="section-title">负债账户</span><strong class="debt-total">${formatMoney(summary.debts, hidden)}</strong></div><div class="account-card-list debt-list">${debtAccounts.map(account => accountCard(account, hidden)).join('')}</div></section>` : ''}`;
 }
@@ -538,7 +541,7 @@ function deleteTransaction(id) {
 
 function openAccounts() {
   editingAccountId = null;
-  openSheet(`<div class="sheet-head"><h2>账户管理</h2><button class="close-button" data-action="close">${icon('close')}</button></div><p class="sort-tip">按住左侧手柄拖动排序，资产页和记账账户顺序会自动同步。</p><div class="manager-list reorder-list" data-reorder-container="accounts">${state.accounts.map(account=>`<div class="manager-row sortable-row" data-reorder-id="${account.id}"><button class="drag-handle" data-drag-handle aria-label="拖动${escapeHtml(account.name)}排序">${icon('grip')}</button><button class="manager-row-main" data-edit-account="${account.id}"><span class="account-symbol" style="background:${account.color}">${escapeHtml(account.name.slice(0,1))}</span><span class="menu-text"><strong>${escapeHtml(account.name)}</strong><span>${account.kind==='liability'?'负债账户':`资产账户 · ${escapeHtml(account.assetTag||assetTagOptions[0])}`} · ${state.transactions.filter(tx=>tx.accountId===account.id||tx.toAccountId===account.id).length} 笔关联账目</span></span><strong>${formatMoney(accountDisplayValue(state,account))}</strong>${icon('right','chevron')}</button></div>`).join('')}</div><button class="action-button manager-add" data-action="new-account">${icon('plus')} 新增账户</button>`);
+  openSheet(`<div class="sheet-head"><h2>账户管理</h2><button class="close-button" data-action="close">${icon('close')}</button></div><p class="sort-tip">按住左侧手柄拖动排序，资产页和记账账户顺序会自动同步。</p><div class="manager-list reorder-list" data-reorder-container="accounts">${state.accounts.map(account=>`<div class="manager-row sortable-row" data-reorder-id="${account.id}"><button class="drag-handle" data-drag-handle aria-label="拖动${escapeHtml(account.name)}排序">${icon('grip')}</button><button class="manager-row-main" data-edit-account="${account.id}"><span class="account-symbol" style="background:${account.color}">${escapeHtml(account.name.slice(0,1))}</span><span class="menu-text"><strong>${escapeHtml(account.name)}</strong><span>${account.kind==='liability'?'负债账户':'资产账户'} · ${escapeHtml(account.assetTag||assetTagOptions[0])} · ${state.transactions.filter(tx=>tx.accountId===account.id||tx.toAccountId===account.id).length} 笔关联账目</span></span><strong>${formatMoney(accountDisplayValue(state,account))}</strong>${icon('right','chevron')}</button></div>`).join('')}</div><button class="action-button manager-add" data-action="new-account">${icon('plus')} 新增账户</button>`);
 }
 
 function openAccountForm(id = null) {
@@ -551,7 +554,7 @@ function openAccountForm(id = null) {
     <div class="form-row"><label>名称</label><input id="accountName" value="${escapeHtml(account?.name||'')}" placeholder="例如：工资卡" /></div>
     <div class="form-row"><label>类型</label><select id="accountKind" ${account?'disabled':''}><option value="asset" ${!isLiability?'selected':''}>资产账户</option><option value="liability" ${isLiability?'selected':''}>负债账户</option></select></div>
     <div class="form-row"><label>可用余额</label><input id="accountAvailable" type="number" inputmode="decimal" step="0.01" value="${availableBalance.toFixed(2)}" /></div>
-    <div class="form-row asset-tag-row ${isLiability?'hidden':''}"><label>资产标签</label><select id="accountAssetTag">${assetTagOptions.map(tag=>`<option value="${tag}" ${(account?.assetTag||assetTagOptions[0])===tag?'selected':''}>${tag}</option>`).join('')}</select></div>
+    <div class="form-row asset-tag-row"><label>账户标签</label><select id="accountAssetTag">${assetTagOptions.map(tag=>`<option value="${tag}" ${(account?.assetTag||assetTagOptions[0])===tag?'selected':''}>${tag}</option>`).join('')}</select></div>
     <div class="form-row liability-only ${!isLiability?'hidden':''}"><label>总额度</label><input id="accountLimit" type="number" inputmode="decimal" value="${account?.limit||10000}" /></div>
     <div class="form-row liability-only ${!isLiability?'hidden':''}"><label>账单日</label><input id="accountBillDay" type="number" min="1" max="28" value="${account?.billDay||1}" /></div>
     <div class="form-row liability-only ${!isLiability?'hidden':''}"><label>还款日</label><input id="accountDueDay" type="number" min="1" max="28" value="${account?.dueDay||9}" /></div>
@@ -569,7 +572,7 @@ function saveAccount() {
   const limit = kind==='liability'?roundMoney(Math.max(0,Number(sheetRoot.querySelector('#accountLimit')?.value||0))):undefined;
   if (kind === 'liability' && (available < 0 || available > limit)) return showToast('可用余额需在 0 与总额度之间');
   const desiredBalance = roundMoney(kind === 'liability' ? Math.max(0, limit - available) : available);
-  const account = { id: existing?.id||uid('account'), name, type: kind==='liability'?'credit':existing?.type||'custom', kind, assetTag: kind==='asset'?(sheetRoot.querySelector('#accountAssetTag')?.value||assetTagOptions[0]):undefined, initialBalance: existing ? existing.initialBalance : kind==='asset'?desiredBalance:0, initialDebt: existing ? existing.initialDebt : kind==='liability'?desiredBalance:0, limit, billDay: kind==='liability'?Math.min(28,Math.max(1,Number(sheetRoot.querySelector('#accountBillDay')?.value||1))):undefined, dueDay: kind==='liability'?Math.min(28,Math.max(1,Number(sheetRoot.querySelector('#accountDueDay')?.value||9))):undefined, color: existing?.color||['#24a66f','#3d8fd1','#f08070','#eaa13f'][state.accounts.length%4], includeInAssets: sheetRoot.querySelector('#accountInclude')?.value!=='no', order: existing?.order||state.accounts.length+1 };
+  const account = { id: existing?.id||uid('account'), name, type: kind==='liability'?'credit':existing?.type||'custom', kind, assetTag: sheetRoot.querySelector('#accountAssetTag')?.value||existing?.assetTag||assetTagOptions[0], initialBalance: existing ? existing.initialBalance : kind==='asset'?desiredBalance:0, initialDebt: existing ? existing.initialDebt : kind==='liability'?desiredBalance:0, limit, billDay: kind==='liability'?Math.min(28,Math.max(1,Number(sheetRoot.querySelector('#accountBillDay')?.value||1))):undefined, dueDay: kind==='liability'?Math.min(28,Math.max(1,Number(sheetRoot.querySelector('#accountDueDay')?.value||9))):undefined, color: existing?.color||['#24a66f','#3d8fd1','#f08070','#eaa13f'][state.accounts.length%4], includeInAssets: sheetRoot.querySelector('#accountInclude')?.value!=='no', order: existing?.order||state.accounts.length+1 };
   state.accounts = existing ? state.accounts.map(item=>item.id===existing.id?account:item) : [...state.accounts, account];
   if (existing) {
     const currentBalance = getAccountBalance(state, account.id);
@@ -707,7 +710,7 @@ function prepareExcelImport(workbook) {
         item.ledgerId ||= resolveByName(mergedLedgers,row.ledgerName)?.id || state.settings.activeLedgerId;
         if (!item.name || !item.type || !item.ledgerId) { warnings.push(`分类第 ${index+1} 行缺少名称、类型或所属账本，已跳过。`); return null; }
       }
-      if (key === 'accounts' && item.kind === 'asset' && !assetTagOptions.includes(item.assetTag)) item.assetTag = assetTagOptions[0];
+      if (key === 'accounts' && !assetTagOptions.includes(item.assetTag)) item.assetTag = assetTagOptions[0];
       return item;
     }).filter(Boolean);
   }
